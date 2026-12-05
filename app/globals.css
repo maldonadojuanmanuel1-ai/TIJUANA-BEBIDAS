@@ -1,0 +1,145 @@
+:root {
+  --vino: #7b1e3a;
+  --vino-oscuro: #5a1229;
+  --vino-claro: #f6e9ed;
+  --texto: #1f1a1c;
+  --tenue: #6b6266;
+  --borde: #e3dcdf;
+  --fondo: #faf8f8;
+  --ok: #1e7a46;
+  --error: #b3261e;
+  --radio: 10px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--texto); background: var(--fondo); font-size: 16px; }
+main { padding: 16px; }
+h1 { font-size: 24px; margin: 0; }
+h1 small { display: block; font-size: 14px; font-weight: 400; color: var(--tenue); margin-top: 4px; }
+h2 { font-size: 18px; margin: 24px 0 8px; }
+a { color: var(--vino); }
+button, .boton, input, select { font: inherit; }
+button, .boton { cursor: pointer; border-radius: var(--radio); padding: 10px 16px; border: 1px solid var(--borde); background: white; color: var(--texto); text-decoration: none; display: inline-block; }
+button:disabled { opacity: .45; cursor: not-allowed; }
+.primario { background: var(--vino); color: white; border-color: var(--vino); font-weight: 600; }
+.primario:hover:not(:disabled) { background: var(--vino-oscuro); }
+.secundario:hover:not(:disabled) { background: var(--vino-claro); }
+.peligro { color: var(--error); border-color: #e8b9b5; }
+.grande { padding: 14px 22px; font-size: 18px; }
+.enlace { background: none; border: none; padding: 0; color: var(--vino); text-decoration: underline; }
+.boton-icono { background: none; border: none; padding: 4px 8px; font-size: 18px; color: var(--tenue); }
+input, select { border: 1px solid var(--borde); border-radius: var(--radio); padding: 10px 12px; background: white; width: 100%; }
+input:focus, select:focus { outline: 2px solid var(--vino); outline-offset: -1px; }
+input[type=checkbox] { width: auto; }
+.tenue { color: var(--tenue); }
+.mono { font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+.num { text-align: right; white-space: nowrap; }
+
+/* Barra superior */
+.nav { display: flex; align-items: center; gap: 4px; padding: 8px 16px; background: var(--vino); color: white; position: sticky; top: 0; z-index: 5; }
+.nav .marca { font-weight: 700; margin-right: 16px; }
+.nav a { color: white; text-decoration: none; padding: 8px 14px; border-radius: 8px; opacity: .85; }
+.nav a.activo { background: rgba(255,255,255,.18); opacity: 1; font-weight: 600; }
+.modo-prueba { margin-left: auto; font-size: 12px; background: rgba(255,255,255,.18); padding: 4px 10px; border-radius: 99px; }
+
+/* Pantalla de venta */
+.venta { display: grid; grid-template-columns: 1fr 320px; gap: 16px; height: calc(100vh - 88px); }
+.venta-izq { display: flex; flex-direction: column; min-height: 0; }
+.buscador { position: relative; }
+.buscador input { font-size: 20px; padding: 14px 16px; }
+.sugerencias { position: absolute; left: 0; right: 0; top: 100%; margin: 4px 0 0; padding: 4px; list-style: none; background: white; border: 1px solid var(--borde); border-radius: var(--radio); box-shadow: 0 8px 24px rgba(0,0,0,.12); z-index: 4; }
+.sugerencias li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 8px; cursor: pointer; }
+.sugerencias li.marcado, .sugerencias li:hover { background: var(--vino-claro); }
+.sugerencias small, .carrito small { display: block; color: var(--tenue); font-size: 12px; }
+.sugerencias .precio { font-weight: 600; white-space: nowrap; }
+.aviso { margin: 10px 0; padding: 10px 14px; border-radius: var(--radio); cursor: default; }
+.aviso.ok { background: #e6f4ec; color: var(--ok); font-weight: 600; }
+.aviso.error { background: #fbeae8; color: var(--error); }
+.vacio { padding: 40px 16px; text-align: center; color: var(--tenue); }
+.carrito { width: 100%; border-collapse: collapse; margin-top: 12px; background: white; border-radius: var(--radio); overflow: hidden; }
+.carrito th, .tabla th { text-align: left; font-size: 13px; color: var(--tenue); font-weight: 600; padding: 8px 12px; border-bottom: 1px solid var(--borde); background: #fff; }
+.carrito td { padding: 12px; border-bottom: 1px solid var(--borde); font-size: 17px; cursor: pointer; }
+.carrito tr:hover td { background: var(--vino-claro); }
+.carrito .desc { color: var(--ok); }
+.venta-der { display: flex; flex-direction: column; gap: 10px; }
+.total { display: flex; flex-direction: column; align-items: flex-end; padding: 18px; background: var(--texto); color: white; border: none; }
+.total span { font-size: 14px; opacity: .8; }
+.total strong { font-size: 44px; line-height: 1.1; }
+.total small { color: #9fe0b8; }
+.total:hover:not(:disabled) { background: #000; }
+.total:disabled { opacity: 1; cursor: default; }
+.detalle { background: white; border: 1px solid var(--borde); border-radius: var(--radio); padding: 8px 14px; }
+.detalle div { display: flex; justify-content: space-between; padding: 4px 0; }
+.cobrar { padding: 18px; font-size: 22px; }
+.ayuda { font-size: 12px; color: var(--tenue); line-height: 1.6; }
+
+/* Ventanas */
+.fondo-modal { position: fixed; inset: 0; background: rgba(20,10,14,.45); display: flex; align-items: flex-start; justify-content: center; padding: 6vh 12px; z-index: 10; overflow: auto; }
+.modal { background: white; border-radius: 14px; width: 100%; padding: 18px 20px 20px; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+.modal-titulo { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.modal-titulo h2 { margin: 0; }
+.segmentos { display: flex; gap: 6px; margin: 8px 0; }
+.segmentos button.activo, .medios button.activo { background: var(--vino); color: white; border-color: var(--vino); }
+.entrada-grande { font-size: 24px; padding: 12px 14px; }
+.rapidos { display: flex; gap: 6px; margin: 10px 0; flex-wrap: wrap; }
+.rapidos button { padding: 6px 12px; }
+.resumen-desc { margin: 12px 0; }
+.acciones { display: flex; justify-content: flex-end; gap: 8px; align-items: center; margin-top: 14px; flex-wrap: wrap; }
+.acciones .alerta { margin-right: auto; }
+.campo { display: block; margin: 10px 0; font-size: 14px; color: var(--tenue); }
+.cantidad { display: flex; gap: 6px; margin-top: 4px; }
+.cantidad input { text-align: center; font-size: 20px; }
+.cantidad button { width: 52px; font-size: 20px; }
+.cobro-total { font-size: 40px; font-weight: 700; text-align: center; margin: 4px 0 12px; }
+.medios { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.medios button { text-align: left; padding: 12px; }
+.atajo { display: inline-block; min-width: 22px; margin-right: 8px; font-size: 12px; border: 1px solid currentColor; border-radius: 4px; text-align: center; opacity: .7; }
+.fila-pago { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.fila-pago label { min-width: 90px; color: var(--tenue); }
+.fila-pago input { font-size: 22px; }
+.fila-pago select { max-width: 220px; }
+.cobro-estado { min-height: 32px; margin-top: 10px; font-size: 20px; }
+.vuelto { color: var(--ok); font-weight: 700; }
+.alerta { color: var(--error); font-weight: 600; }
+
+/* Páginas de listado */
+.pagina { max-width: 1200px; margin: 0 auto; }
+.encabezado { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+.encabezado input[type=date] { width: auto; }
+.botones { display: flex; gap: 8px; }
+.filtros { display: grid; grid-template-columns: 1fr 240px auto; gap: 8px; align-items: center; margin-bottom: 12px; }
+.check { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.tabla { width: 100%; border-collapse: collapse; background: white; border: 1px solid var(--borde); border-radius: var(--radio); }
+.tabla td { padding: 10px 12px; border-bottom: 1px solid var(--borde); }
+.tabla tbody tr { cursor: pointer; }
+.tabla tbody tr:hover td { background: var(--vino-claro); }
+.tabla .inactivo td { color: var(--tenue); text-decoration: line-through; }
+.tabla .bajo { color: var(--error); font-weight: 700; }
+.detalle-venta td { background: #fcfafb; cursor: default; }
+.formulario { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+.formulario label { font-size: 14px; color: var(--tenue); display: flex; flex-direction: column; gap: 4px; }
+.formulario label.check { flex-direction: row; color: var(--texto); }
+.formulario .ancho { grid-column: 1 / -1; }
+.con-boton { display: flex; gap: 8px; }
+.con-boton button { white-space: nowrap; }
+.mapeo { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.mapeo label { font-size: 14px; color: var(--tenue); display: flex; flex-direction: column; gap: 4px; }
+.tarjetas { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.tarjeta { background: white; border: 1px solid var(--borde); border-radius: var(--radio); padding: 14px; display: flex; flex-direction: column; gap: 4px; }
+.tarjeta span { color: var(--tenue); font-size: 13px; }
+.tarjeta b { font-size: 24px; }
+.tarjeta.chica b { font-size: 18px; }
+
+/* Celular */
+@media (max-width: 800px) {
+  main { padding: 10px; }
+  .venta { grid-template-columns: 1fr; height: auto; }
+  .venta-der { position: sticky; bottom: 0; background: var(--fondo); padding-top: 8px; }
+  .total strong { font-size: 34px; }
+  .ayuda { display: none; }
+  .filtros, .formulario { grid-template-columns: 1fr; }
+  .nav .marca, .modo-prueba { display: none; }
+  .tabla { font-size: 14px; }
+}
+.etiqueta { margin-left: 8px; font-size: 11px; background: var(--vino-claro); color: var(--vino); padding: 2px 8px; border-radius: 99px; font-weight: 600; }
+.kit { background: #fcfafb; border: 1px solid var(--borde); border-radius: var(--radio); padding: 10px; }
