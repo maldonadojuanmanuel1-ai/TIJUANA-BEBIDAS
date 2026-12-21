@@ -19,7 +19,7 @@ const SECCIONES = [
 type Seccion = (typeof SECCIONES)[number]["id"];
 
 const fecha = (iso: string) => new Date(iso).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" });
-const TIPOS: Record<MovimientoInv["tipo"], string> = { compra: "Compra", ajuste: "Ajuste", venta: "Venta", anulacion: "Venta anulada" };
+const TIPOS: Record<MovimientoInv["tipo"], string> = { compra: "Compra", ajuste: "Ajuste", venta: "Venta", anulacion: "Venta anulada", devolucion: "Devolución" };
 
 export default function Inventario() {
   const datos = useDatos();

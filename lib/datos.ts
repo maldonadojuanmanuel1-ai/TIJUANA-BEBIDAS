@@ -9,6 +9,7 @@ import type { FilaImportada } from "./importar";
 import { movimientosStock, resolverProducto, type KitLeido } from "./kits";
 import { redondear } from "./dinero";
 import { resumenTurno, saldoCliente } from "./caja";
+import { armarDevolucion, devuelto } from "./devoluciones";
 import type { Abono, Cliente, Corte, Descuento, Proveedor, ItemVenta, MovimientoCaja, MovimientoInv, Pago, Producto, Ticket, TipoMovInv, Venta } from "./tipos";
 
 type Estado = {
@@ -23,10 +24,11 @@ type Estado = {
   clientes: Cliente[];
   abonos: Abono[];
   proveedores: Proveedor[];
+  listaCompras: { productoId: string; cantidad: number }[];
 };
 
 const CLAVE = "vinoteca-pos-v1";
-const VACIO: Estado = { productos: [], ventas: [], tickets: [], ticketActivo: 0, caja: [], cortes: [], fondoTurno: null, movInv: [], clientes: [], abonos: [], proveedores: [] };
+const VACIO: Estado = { productos: [], ventas: [], tickets: [], ticketActivo: 0, caja: [], cortes: [], fondoTurno: null, movInv: [], clientes: [], abonos: [], proveedores: [], listaCompras: [] };
 let estado: Estado = VACIO;
 let cargado = false;
 const oyentes = new Set<() => void>();
@@ -161,7 +163,9 @@ export function anularVenta(ventaId: string) {
   cargar();
   const venta = estado.ventas.find((v) => v.id === ventaId);
   if (!venta || venta.anulada) return;
-  const { productos, movs } = moverStock(venta.items, +1, "anulacion", venta.numero);
+  // Solo vuelve al stock lo que no se había devuelto antes.
+  const quedan = venta.items.map((it) => ({ ...it, cantidad: it.cantidad - devuelto(venta, it.productoId) })).filter((it) => it.cantidad > 0);
+  const { productos, movs } = moverStock(quedan, +1, "anulacion", venta.numero);
   guardar({
     ...estado,
     productos,
@@ -322,7 +326,7 @@ export function hacerCorte(efectivoContado: number, quedaEnCaja: number, nota: s
   const r = resumenTurno(estado.ventas, estado.caja, t.desde, hasta, t.fondoInicial, estado.abonos);
   const corte: Corte = {
     id: id(), numero: t.numero, desde: t.desde, hasta, fondoInicial: t.fondoInicial,
-    ventas: r.total, cantidadVentas: r.cantidad, ganancia: r.ganancia, porMedio: r.porMedio,
+    ventas: r.neto, cantidadVentas: r.cantidad, ganancia: r.ganancia, porMedio: r.porMedio,
     entradas: r.entradas, salidas: r.salidas, efectivoEsperado: r.efectivoEsperado,
     efectivoContado: redondear(efectivoContado), diferencia: redondear(efectivoContado - r.efectivoEsperado),
     retiro: redondear(Math.max(efectivoContado - quedaEnCaja, 0)), quedaEnCaja: redondear(Math.min(quedaEnCaja, efectivoContado)), nota: nota.trim(),
@@ -420,7 +424,7 @@ export function guardarCliente(datos: DatosCliente, idExistente?: string): { ok:
 // Solo se elimina si no debe nada; si tiene historial queda inactivo.
 export function eliminarCliente(clienteId: string): string | null {
   cargar();
-  if (saldoCliente(clienteId, estado.ventas, estado.abonos) > 0) return "No se puede eliminar: el cliente tiene saldo pendiente.";
+  if (saldo(estado, clienteId) > 0) return "No se puede eliminar: el cliente tiene saldo pendiente.";
   guardar({ ...estado, clientes: estado.clientes.map((c) => (c.id === clienteId ? { ...c, activo: false } : c)) });
   return null;
 }
@@ -435,7 +439,25 @@ export function registrarAbono(clienteId: string, monto: number, medio: Abono["m
   guardar({ ...estado, abonos: [...estado.abonos, { id: id(), fecha: ahora(), clienteId, monto: redondear(monto), medio, nota: nota.trim() }] });
 }
 
-export const saldo = (e: Estado, clienteId: string) => saldoCliente(clienteId, e.ventas, e.abonos);
+export const saldo = (e: Estado, clienteId: string) => saldoCliente(clienteId, e.ventas, e.abonos, e.clientes.find((c) => c.id === clienteId));
+
+// Devolución parcial: vuelve el stock de lo devuelto y registra cómo se reintegró la plata.
+export function devolverProductos(ventaId: string, cantidades: Record<string, number>, medio: Pago["medio"], nota: string) {
+  cargar();
+  const venta = estado.ventas.find((v) => v.id === ventaId);
+  if (!venta || venta.anulada) return null;
+  const items = armarDevolucion(venta, cantidades);
+  if (!items.length) return null;
+  const dev = { id: id(), fecha: ahora(), items, monto: redondear(items.reduce((s, i) => s + i.monto, 0)), medio, nota: nota.trim() };
+  const { productos, movs } = moverStock(items.map((i) => ({ productoId: i.productoId, codigo: "", nombre: i.nombre, cantidad: i.cantidad, precioUnit: 0, costoUnit: 0, descuento: null })), +1, "devolucion", venta.numero);
+  guardar({
+    ...estado,
+    productos,
+    ventas: estado.ventas.map((v) => (v.id === ventaId ? { ...v, devoluciones: [...(v.devoluciones ?? []), dev] } : v)),
+    movInv: [...estado.movInv, ...movs],
+  });
+  return dev;
+}
 
 // ---------- Proveedores ----------
 
@@ -450,4 +472,10 @@ export function guardarProveedor(datos: Omit<Proveedor, "id">, idExistente?: str
   const movInv = anterior && anterior.nombre !== nombre ? estado.movInv.map((m) => (m.proveedor === anterior.nombre ? { ...m, proveedor: nombre } : m)) : estado.movInv;
   guardar({ ...estado, movInv, proveedores: anterior ? estado.proveedores.map((p) => (p.id === idExistente ? prov : p)) : [...estado.proveedores, prov] });
   return null;
+}
+
+// Lista de compras: queda guardada hasta que se vacía.
+export function fijarListaCompras(lista: Map<string, number>) {
+  cargar();
+  guardar({ ...estado, listaCompras: [...lista.entries()].map(([productoId, cantidad]) => ({ productoId, cantidad })) });
 }

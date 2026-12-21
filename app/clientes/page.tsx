@@ -6,7 +6,7 @@ import { leerNumero, pesos } from "@/lib/dinero";
 import { normalizar } from "@/lib/importar";
 import type { Cliente } from "@/lib/tipos";
 
-const VACIO: DatosCliente = { nombre: "", telefono: "", email: "", domicilio: "", notas: "", credito: false, limite: 0 };
+const VACIO: DatosCliente = { nombre: "", telefono: "", email: "", domicilio: "", notas: "", credito: false, limite: 0, saldoInicial: 0 };
 
 export default function Clientes() {
   const datos = useDatos();
@@ -14,6 +14,7 @@ export default function Clientes() {
   const [elegido, setElegido] = useState<string | null>(null);
   const [form, setForm] = useState<DatosCliente>(VACIO);
   const [limite, setLimite] = useState("");
+  const [inicial, setInicial] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null);
   const lista = useMemo(() => datos.clientes.filter((c) => c.activo && (!q.trim() || normalizar(`${c.folio} ${c.nombre} ${c.telefono}`).includes(normalizar(q)))).sort((a, b) => a.nombre.localeCompare(b.nombre)), [datos.clientes, q]);
   const actual = datos.clientes.find((c) => c.id === elegido);
@@ -21,13 +22,14 @@ export default function Clientes() {
 
   const abrir = (c?: Cliente) => {
     setElegido(c?.id ?? null);
-    setForm(c ? { nombre: c.nombre, telefono: c.telefono, email: c.email, domicilio: c.domicilio, notas: c.notas, credito: c.credito, limite: c.limite } : VACIO);
+    setForm(c ? { nombre: c.nombre, telefono: c.telefono, email: c.email, domicilio: c.domicilio, notas: c.notas, credito: c.credito, limite: c.limite, saldoInicial: c.saldoInicial ?? 0 } : VACIO);
     setLimite(c?.limite ? String(c.limite) : "");
+    setInicial(c?.saldoInicial ? String(c.saldoInicial) : "");
     setMsg(null);
   };
   const campo = (k: keyof DatosCliente) => ({ value: String(form[k] ?? ""), onChange: (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value }) });
   const guardar = () => {
-    const r = guardarCliente({ ...form, limite: leerNumero(limite) }, elegido ?? undefined);
+    const r = guardarCliente({ ...form, limite: leerNumero(limite), saldoInicial: leerNumero(inicial) }, elegido ?? undefined);
     if (!r.ok) return setMsg({ ok: false, texto: r.error });
     setElegido(r.cliente.id);
     setMsg({ ok: true, texto: "Cliente guardado." });
@@ -78,6 +80,7 @@ export default function Clientes() {
             <label className="ancho">Notas / comentarios<input {...campo("notas")} /></label>
             <label className="check ancho"><input type="checkbox" checked={form.credito} onChange={(e) => setForm({ ...form, credito: e.target.checked })} /> Tiene crédito autorizado</label>
             {form.credito && <label>Límite de crédito (vacío = sin límite)<input inputMode="decimal" value={limite} onChange={(e) => setLimite(e.target.value)} /></label>}
+            {form.credito && <label>Saldo que trae de Eleventa<input inputMode="decimal" value={inicial} onChange={(e) => setInicial(e.target.value)} placeholder="0" /></label>}
             {msg && <p className={`ancho ${msg.ok ? "vuelto" : "alerta"}`}>{msg.texto}</p>}
             <div className="acciones ancho"><button className="primario">Guardar</button></div>
           </form>

@@ -27,6 +27,9 @@ export default function Creditos() {
     const m = [
       ...datos.ventas.filter((v) => !v.anulada && v.clienteId === cliente.id && v.pagos.some((p) => p.medio === "credito"))
         .map((v) => ({ id: v.id, fecha: v.fecha, concepto: `Venta #${v.numero} (${v.items.length} productos)`, cargo: v.pagos.filter((p) => p.medio === "credito").reduce((s, p) => s + p.monto, 0), abono: 0 })),
+      ...(cliente.saldoInicial ? [{ id: "inicial", fecha: "", concepto: "Saldo que traía de Eleventa", cargo: cliente.saldoInicial, abono: 0 }] : []),
+      ...datos.ventas.filter((v) => !v.anulada && v.clienteId === cliente.id).flatMap((v) => (v.devoluciones ?? []).filter((d) => d.medio === "credito")
+        .map((d) => ({ id: d.id, fecha: d.fecha, concepto: `Devolución de la venta #${v.numero}`, cargo: 0, abono: d.monto }))),
       ...datos.abonos.filter((a) => a.clienteId === cliente.id)
         .map((a) => ({ id: a.id, fecha: a.fecha, concepto: `Abono en ${MEDIOS_PAGO.find((x) => x.id === a.medio)?.nombre}${a.nota ? ` · ${a.nota}` : ""}`, cargo: 0, abono: a.monto })),
     ].sort((a, b) => a.fecha.localeCompare(b.fecha));
@@ -91,7 +94,7 @@ export default function Creditos() {
                 <table className="tabla">
                   <thead><tr><th>Fecha</th><th>Concepto</th><th className="num">Cargo</th><th className="num">Abono</th><th className="num">Saldo</th></tr></thead>
                   <tbody>{[...movs].reverse().map((m) => (
-                    <tr key={m.id}><td>{fecha(m.fecha)}</td><td>{m.concepto}</td><td className="num">{m.cargo ? pesos(m.cargo) : ""}</td><td className="num">{m.abono ? pesos(m.abono) : ""}</td><td className="num"><b>{pesos(m.saldo)}</b></td></tr>
+                    <tr key={m.id}><td>{m.fecha ? fecha(m.fecha) : "inicio"}</td><td>{m.concepto}</td><td className="num">{m.cargo ? pesos(m.cargo) : ""}</td><td className="num">{m.abono ? pesos(m.abono) : ""}</td><td className="num"><b>{pesos(m.saldo)}</b></td></tr>
                   ))}</tbody>
                 </table>
                 {movs.length === 0 && <p className="tenue">Sin movimientos.</p>}

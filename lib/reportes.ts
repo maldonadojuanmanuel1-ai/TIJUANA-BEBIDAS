@@ -1,7 +1,7 @@
 // Cálculos del tablero (Reportes). Todo sale de las ventas y del inventario,
 // sin guardar nada, para poder filtrar y comparar períodos al instante.
 import { redondear } from "./dinero";
-import { subtotalItem } from "./venta";
+import { devuelto, netoUnitario } from "./devoluciones";
 import { costoKit, esKit } from "./kits";
 import type { MedioPago, Producto, Venta } from "./tipos";
 
@@ -26,10 +26,11 @@ export function lineasDeVentas(ventas: Venta[], porId: Map<string, Producto>): L
   const out: Linea[] = [];
   for (const v of ventas) {
     if (v.anulada) continue;
-    const factor = v.subtotal > 0 ? v.total / v.subtotal : 0;
     for (const it of v.items) {
-      const sub = subtotalItem(it);
-      const neto = sub * factor;
+      // Lo devuelto se descuenta de la venta original.
+      const cantidad = it.cantidad - devuelto(v, it.productoId);
+      if (cantidad <= 0) continue;
+      const neto = netoUnitario(v, it) * cantidad;
       const p = porId.get(it.productoId);
       out.push({
         venta: v,
@@ -37,10 +38,10 @@ export function lineasDeVentas(ventas: Venta[], porId: Map<string, Producto>): L
         productoId: it.productoId,
         nombre: it.nombre,
         departamento: p ? p.departamento || "Sin departamento" : VARIOS,
-        cantidad: it.cantidad,
+        cantidad,
         neto,
-        costo: it.costoUnit * it.cantidad,
-        descuento: it.precioUnit * it.cantidad - neto,
+        costo: it.costoUnit * cantidad,
+        descuento: it.precioUnit * cantidad - neto,
       });
     }
   }

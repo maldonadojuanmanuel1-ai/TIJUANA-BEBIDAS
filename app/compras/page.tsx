@@ -3,7 +3,9 @@
 // La recepción de mercadería se carga en Inventario > Agregar (con proveedor y costo).
 import { Fragment, useMemo, useState } from "react";
 import Link from "next/link";
-import { guardarProveedor, proveedoresUsados, useDatos } from "@/lib/datos";
+import { fijarListaCompras, guardarProveedor, proveedoresUsados, useDatos } from "@/lib/datos";
+import { ElegirProducto } from "@/components/ElegirProducto";
+import { buscarProductos } from "@/lib/buscar";
 import { pesos } from "@/lib/dinero";
 import { esKit } from "@/lib/kits";
 import type { MovimientoInv, Producto, Venta } from "@/lib/tipos";
@@ -30,7 +32,8 @@ function ritmoDeVenta(ventas: Venta[], productos: Producto[], dias: number) {
 export default function Compras() {
   const datos = useDatos();
   const [seccion, setSeccion] = useState<Seccion>("sugeridas");
-  const [lista, setLista] = useState<Map<string, number>>(new Map());
+  const lista = useMemo(() => new Map(datos.listaCompras.map((x) => [x.productoId, x.cantidad])), [datos.listaCompras]);
+  const setLista = fijarListaCompras;
   const ultimoProveedor = useMemo(() => {
     const m = new Map<string, string>();
     for (const x of datos.movInv) if (x.tipo === "compra" && x.proveedor) m.set(x.productoId, x.proveedor);
@@ -105,9 +108,17 @@ function Lista({ productos, lista, setLista, ultimoProveedor }: { productos: Pro
   const grupos = new Map<string, typeof items>();
   for (const it of items) { const k = ultimoProveedor.get(it.p.id) || "Sin proveedor"; grupos.set(k, [...(grupos.get(k) ?? []), it]); }
   const texto = [...grupos.entries()].map(([prov, its]) => `*${prov}*\n${its.map((i) => `- ${i.cant} x ${i.p.nombre}`).join("\n")}`).join("\n\n");
-  if (!items.length) return <p className="vacio">La lista está vacía. Elegí productos en <b>Compras sugeridas</b>.</p>;
+  const agregar = (
+    <div className="inv-form" style={{ marginBottom: 12 }}>
+      <label className="campo">Agregar un producto a la lista
+        <ElegirProducto productos={productos} onElegir={(p) => setLista(new Map(lista).set(p.id, (lista.get(p.id) ?? 0) + 1))} />
+      </label>
+    </div>
+  );
+  if (!items.length) return <>{agregar}<p className="vacio">La lista está vacía. Agregá productos acá arriba o desde <b>Compras sugeridas</b>.</p></>;
   return (
     <>
+      {agregar}
       <p className="tenue">Agrupada por el último proveedor de cada producto. Podés copiarla para mandarla por WhatsApp.</p>
       {[...grupos.entries()].map(([prov, its]) => (
         <section key={prov} className="panel" style={{ marginBottom: 10 }}>
@@ -208,13 +219,15 @@ function PorFactura({ productos, movs }: { productos: Producto[]; movs: Movimien
 // Por producto: a quién se le compró cada producto, a qué costo y cómo evolucionó.
 function PorProducto({ productos, movs }: { productos: Producto[]; movs: MovimientoInv[] }) {
   const [abierto, setAbierto] = useState<string | null>(null);
+  const [q, setQ] = useState("");
+  const coinciden = useMemo(() => (q.trim() ? new Set(buscarProductos(productos, q, 10000).map((p) => p.id)) : null), [productos, q]);
   const compras = movs.filter((m) => m.tipo === "compra");
   const porProd = useMemo(() => {
     const m = new Map<string, MovimientoInv[]>();
     for (const c of compras) m.set(c.productoId, [...(m.get(c.productoId) ?? []), c]);
     return m;
   }, [compras]);
-  const filas = productos.filter((p) => porProd.has(p.id)).map((p) => {
+  const filas = productos.filter((p) => porProd.has(p.id) && (!coinciden || coinciden.has(p.id))).map((p) => {
     const cs = porProd.get(p.id)!;
     const costos = cs.map((c) => c.costoUnit ?? 0);
     const primero = costos[0], ultimo = costos.at(-1)!;
@@ -226,6 +239,7 @@ function PorProducto({ productos, movs }: { productos: Producto[]; movs: Movimie
   return (
     <>
       <p className="tenue">Cada vez que agregás inventario con proveedor y costo, queda acá. Tocá un producto para ver todas sus compras.</p>
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar producto" style={{ marginBottom: 10 }} />
       <table className="tabla">
         <thead><tr><th>Producto</th><th className="num">Compras</th><th className="num">Primer costo</th><th className="num">Último costo</th><th className="num">Variación</th><th>Más barato en</th></tr></thead>
         <tbody>
@@ -236,7 +250,7 @@ function PorProducto({ productos, movs }: { productos: Producto[]; movs: Movimie
                 <td className={`num ${f.cambio > 0 ? "bajo" : ""}`}>{f.cambio > 0 ? "▲" : f.cambio < 0 ? "▼" : ""} {Math.abs(Math.round(f.cambio * 100))}%</td>
                 <td>{f.mejor[0]} ({pesos(f.mejor[1])})</td>
               </tr>
-              {abierto === f.p.id && (
+              {(abierto === f.p.id || filas.length === 1) && (
                 <tr className="detalle-venta"><td colSpan={6}>
                   <ul>{[...f.cs].reverse().map((c) => <li key={c.id}>{fecha(c.fecha)} · {c.proveedor || "Sin proveedor"}{c.comprobante && ` (${c.comprobante})`} · {c.cantidad} u. a {pesos(c.costoUnit ?? 0)}</li>)}</ul>
                 </td></tr>

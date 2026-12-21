@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { porMedioDePago, resumenTurno } from "../lib/caja";
+import { porMedioDePago, resumenTurno, saldoCliente } from "../lib/caja";
+import { armarDevolucion } from "../lib/devoluciones";
 import { filtrarLineas, indicadores, indicadoresInventario, lineasDeVentas, variacion, VARIOS } from "../lib/reportes";
 import type { MovimientoCaja, Producto, Venta } from "../lib/tipos";
 
@@ -70,5 +71,32 @@ describe("reportes", () => {
     expect(Math.round(inv.diasInventario)).toBe(92);
     expect(variacion(120, 100)).toBeCloseTo(0.2);
     expect(variacion(5, 0)).toBeNull();
+  });
+});
+
+describe("devoluciones parciales", () => {
+  const productos = [prod({})];
+  const porId = new Map(productos.map((p) => [p.id, p]));
+  const conDev = (o: Partial<Venta> = {}) => {
+    const v = venta({ subtotal: 2000, total: 1800, descuentoGeneral: { tipo: "%", valor: 10 }, pagos: [{ medio: "efectivo", monto: 1800 }], ...o });
+    const items = armarDevolucion(v, { p: 1 });
+    return { ...v, devoluciones: [{ id: "d", fecha: "2026-12-10T18:00:00.000Z", items, monto: items[0].monto, medio: o.pagos?.[0].medio ?? "efectivo", nota: "" }] } as Venta;
+  };
+  it("devuelve lo cobrado por unidad, con su descuento, y no más de lo vendido", () => {
+    const v = venta({ subtotal: 2000, total: 1800 });
+    expect(armarDevolucion(v, { p: 1 })).toEqual([{ productoId: "p", nombre: "Vino", cantidad: 1, monto: 900, costo: 600 }]);
+    expect(armarDevolucion(conDev(), { p: 5 })[0].cantidad).toBe(1);
+  });
+  it("descuenta de reportes, corte y cuenta del cliente", () => {
+    const v = conDev();
+    const l = lineasDeVentas([v], porId);
+    expect(l[0].cantidad).toBe(1);
+    expect(l[0].neto).toBe(900);
+    const r = resumenTurno([v], [], "2026-12-10T00:00:00.000Z", "2026-12-11T00:00:00.000Z", 0);
+    expect(r.neto).toBe(900);
+    expect(r.efectivoEsperado).toBe(1800 - 900);
+    expect(r.ganancia).toBe(900 - 600);
+    const fiada = conDev({ clienteId: "c", pagos: [{ medio: "credito", monto: 1800 }] });
+    expect(saldoCliente("c", [fiada], [], { saldoInicial: 500 } as never)).toBe(500 + 1800 - 900);
   });
 });

@@ -61,8 +61,8 @@ export default function Corte() {
       <div className="corte">
         <section>
           <div className="tarjetas">
-            <div className="tarjeta"><span>Ventas del turno</span><b>{pesos(r.total)}</b><small>{r.cantidad} tickets</small></div>
-            <div className="tarjeta"><span>Ganancia estimada</span><b>{pesos(r.ganancia)}</b><small>{r.total > 0 ? `${Math.round((r.ganancia / r.total) * 100)}% de margen` : ""}</small></div>
+            <div className="tarjeta"><span>Ventas del turno</span><b>{pesos(r.neto)}</b><small>{r.cantidad} tickets{r.devolucionesTotal > 0 && ` · devoluciones −${pesos(r.devolucionesTotal)}`}</small></div>
+            <div className="tarjeta"><span>Ganancia estimada</span><b>{pesos(r.ganancia)}</b><small>{r.neto > 0 ? `${Math.round((r.ganancia / r.neto) * 100)}% de margen` : ""}</small></div>
           </div>
 
           <h2>Dinero en caja</h2>
@@ -79,6 +79,7 @@ export default function Corte() {
               <tr><td>+ Abonos de clientes en efectivo</td><td className="num">{pesos(r.abonosEfectivo)}</td></tr>
               <tr><td>+ Entradas</td><td className="num">{pesos(r.entradas)}</td></tr>
               <tr><td>− Salidas</td><td className="num">{pesos(r.salidas)}</td></tr>
+              <tr><td>− Devoluciones en efectivo</td><td className="num">{pesos(r.devolucionesEfectivo)}</td></tr>
               <tr className="total-fila"><td>= Efectivo que tiene que haber</td><td className="num">{pesos(r.efectivoEsperado)}</td></tr>
             </tbody>
           </table>
@@ -87,7 +88,8 @@ export default function Corte() {
           <table className="tabla resumen">
             <tbody>
               {MEDIOS_PAGO.map((m) => <tr key={m.id}><td>{m.nombre}</td><td className="num">{pesos(r.porMedio[m.id] ?? 0)}</td></tr>)}
-              <tr className="total-fila"><td>Total</td><td className="num">{pesos(r.total)}</td></tr>
+              <tr><td>− Devoluciones de ventas</td><td className="num">{pesos(r.devolucionesTotal)}</td></tr>
+              <tr className="total-fila"><td>Total</td><td className="num">{pesos(r.neto)}</td></tr>
             </tbody>
           </table>
 
@@ -108,6 +110,16 @@ export default function Corte() {
               <h2>Clientes con más ventas</h2>
               <table className="tabla resumen"><tbody>{porCliente.map(([id, g]) => (
                 <tr key={id}><td>{nombreCliente(id)}</td><td className="num">{pesos(g.total)}</td><td className="num tenue">ganancia {pesos(g.ganancia)}</td></tr>
+              ))}</tbody></table>
+            </>
+          )}
+
+          {r.devoluciones.length > 0 && (
+            <>
+              <h2>Devoluciones</h2>
+              <table className="tabla resumen"><tbody>{r.devoluciones.map((d) => (
+                <tr key={d.id}><td>{hora(d.fecha)}</td><td>Venta #{d.venta.numero}: {d.items.map((i) => `${i.cantidad} × ${i.nombre}`).join(", ")}</td>
+                  <td>{MEDIOS_PAGO.find((m) => m.id === d.medio)?.nombre}</td><td className="num">−{pesos(d.monto)}</td></tr>
               ))}</tbody></table>
             </>
           )}

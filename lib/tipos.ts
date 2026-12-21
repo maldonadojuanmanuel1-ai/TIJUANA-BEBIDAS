@@ -65,6 +65,17 @@ export type Venta = {
   vuelto: number;
   anulada: boolean;
   clienteId?: string;
+  devoluciones?: Devolucion[];
+};
+
+// Devolución de parte de un ticket: vuelve el stock y se le reintegra el dinero al cliente.
+export type Devolucion = {
+  id: string;
+  fecha: string;
+  items: { productoId: string; nombre: string; cantidad: number; monto: number; costo: number }[];
+  monto: number;
+  medio: MedioPago; // cómo se le devolvió la plata ("credito" = se descuenta de su cuenta)
+  nota: string;
 };
 
 // Ticket abierto en la pantalla de venta. Como en Eleventa, se pueden tener
@@ -96,7 +107,7 @@ export type Corte = {
 };
 
 // Movimientos de inventario (kardex): cada cambio de stock queda registrado.
-export type TipoMovInv = "compra" | "ajuste" | "venta" | "anulacion";
+export type TipoMovInv = "compra" | "ajuste" | "venta" | "anulacion" | "devolucion";
 export type MovimientoInv = {
   id: string;
   fecha: string;
@@ -124,6 +135,7 @@ export type Cliente = {
   credito: boolean; // tiene crédito autorizado
   limite: number; // 0 = sin límite
   activo: boolean;
+  saldoInicial?: number; // deuda que trae de Eleventa al pasar al sistema nuevo
 };
 
 // Pago a cuenta de un cliente con crédito.
