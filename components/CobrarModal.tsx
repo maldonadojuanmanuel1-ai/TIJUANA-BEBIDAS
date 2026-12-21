@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Modal } from "./Modal";
 import { pesos, leerNumero, redondear } from "@/lib/dinero";
 import { calcularCobro } from "@/lib/venta";
@@ -7,23 +7,35 @@ import { MEDIOS_PAGO, type MedioPago, type Pago } from "@/lib/tipos";
 
 type Fila = { medio: MedioPago; monto: string };
 
-export function CobrarModal({ total, onConfirmar, onCerrar }: {
-  total: number; onConfirmar: (pagos: Pago[], vuelto: number) => void; onCerrar: () => void;
+export type ClienteCobro = { nombre: string; credito: boolean; disponible: number | null } | null;
+
+export function CobrarModal({ total, cliente, onConfirmar, onCerrar }: {
+  total: number; cliente: ClienteCobro; onConfirmar: (pagos: Pago[], vuelto: number) => void; onCerrar: () => void;
 }) {
   const [filas, setFilas] = useState<Fila[]>([{ medio: "efectivo", monto: String(total) }]);
   const pagos: Pago[] = filas.map((f) => ({ medio: f.medio, monto: leerNumero(f.monto) }));
   const cobro = calcularCobro(total, pagos);
   const mixto = filas.length > 1;
 
+  const monto = useRef<HTMLInputElement>(null);
+  // Después de elegir el medio, el foco vuelve al monto para que Enter confirme.
   const elegirMedio = (medio: MedioPago) => {
     if (!mixto) setFilas([{ medio, monto: String(total) }]);
+    setTimeout(() => monto.current?.select(), 0);
   };
   const agregarMedio = () => {
     const usados = new Set(filas.map((f) => f.medio));
     const libre = MEDIOS_PAGO.find((m) => !usados.has(m.id))?.id ?? "efectivo";
     setFilas([...filas, { medio: libre, monto: String(cobro.falta) }]);
   };
-  const confirmar = () => { if (cobro.valido) onConfirmar(pagos, cobro.vuelto); };
+  const aCredito = redondear(pagos.filter((p) => p.medio === "credito").reduce((a, p) => a + p.monto, 0));
+  const errorCredito = aCredito <= 0 ? ""
+    : !cliente ? "Para cobrar a crédito asigná un cliente al ticket."
+    : !cliente.credito ? `${cliente.nombre} no tiene crédito autorizado.`
+    : cliente.disponible !== null && aCredito > cliente.disponible ? `Supera el límite de crédito de ${cliente.nombre} (disponible ${pesos(cliente.disponible)}).`
+    : "";
+  const puede = cobro.valido && !errorCredito;
+  const confirmar = () => { if (puede) onConfirmar(pagos, cobro.vuelto); };
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -41,6 +53,7 @@ export function CobrarModal({ total, onConfirmar, onCerrar }: {
   return (
     <Modal titulo="Cobrar" onCerrar={onCerrar} ancho={560}>
       <div className="cobro-total">{pesos(total)}</div>
+      {cliente && <p className="tenue centrado">Cliente: <b>{cliente.nombre}</b>{cliente.credito && cliente.disponible !== null && ` · crédito disponible ${pesos(cliente.disponible)}`}</p>}
       {!mixto && (
         <div className="medios">
           {MEDIOS_PAGO.map((m) => (
@@ -60,7 +73,7 @@ export function CobrarModal({ total, onConfirmar, onCerrar }: {
             ) : (
               <label>{f.medio === "efectivo" ? "Paga con" : "Monto"}</label>
             )}
-            <input inputMode="decimal" autoFocus={i === filas.length - 1} value={f.monto}
+            <input ref={i === 0 ? monto : undefined} inputMode="decimal" autoFocus={i === filas.length - 1} value={f.monto}
               onFocus={(e) => e.target.select()}
               onChange={(e) => setFilas(filas.map((x, j) => (j === i ? { ...x, monto: e.target.value } : x)))} />
             {mixto && (
@@ -77,10 +90,11 @@ export function CobrarModal({ total, onConfirmar, onCerrar }: {
           {cobro.falta === 0 && redondear(cobro.pagado - total) > cobro.vuelto && (
             <span className="alerta">Sobra plata en un medio que no es efectivo</span>
           )}
+          {errorCredito && <span className="alerta">{errorCredito}</span>}
         </div>
         <div className="acciones">
           <button type="button" className="secundario" onClick={onCerrar}>Volver (Esc)</button>
-          <button type="submit" className="primario grande" disabled={!cobro.valido}>Confirmar cobro (Enter)</button>
+          <button type="submit" className="primario grande" disabled={!puede}>Confirmar cobro (Enter)</button>
         </div>
       </form>
     </Modal>
